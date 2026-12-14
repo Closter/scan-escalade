@@ -44,9 +44,9 @@
     <section class="card help">
       <h2>Mode d'emploi</h2>
       <ol>
-        <li><b>Repère</b> : collez deux repères au sol (ruban adhésif) au pied du mur. Touchez d'abord l'<b>origine</b>, puis un point <b>plus loin le long du mur</b>. Ce repère sert à retrouver les mêmes coordonnées d'une session à l'autre.</li>
-        <li><b>Pans</b> : touchez les coins d'un pan dans l'ordre (en faisant le tour), puis « Fermer le pan ». Un point visé à moins de 6 cm d'un point existant est réutilisé (coins partagés entre pans).</li>
-        <li>Bougez lentement le téléphone au début pour que la caméra détecte sol et mur. Les surfaces texturées (prises) sont mieux détectées.</li>
+        <li><b>Repère</b> : collez deux repères au sol (ruban adhésif) au pied du mur. Visez d'abord l'<b>origine</b> avec le cercle central et appuyez sur « Poser le point », puis un point <b>plus loin le long du mur</b>. Ce repère sert à retrouver les mêmes coordonnées d'une session à l'autre.</li>
+        <li><b>Pans</b> : visez les coins d'un pan dans l'ordre (en faisant le tour), puis « Fermer le pan ». Un point visé à moins de 6 cm d'un point existant est réutilisé (coins partagés entre pans).</li>
+        <li>Au démarrage, balayez lentement le sol et le mur pendant quelques secondes. Le bandeau au-dessus du bouton indique la source de la mesure : <b>vert</b> = surface mesurée, <b>orange</b> = plan estimé (prolongement de la dernière surface, à vérifier), <b>rouge</b> = rien de visé. Le viseur devient <b>jaune</b> sur un point existant.</li>
         <li>Les dévers sont moins bien détectés : contrôlez quelques cotes au mètre.</li>
       </ol>
     </section>
@@ -58,10 +58,14 @@
     <div id="dist"></div>
     <div class="crosshair"></div>
     <div id="bar">
-      <button id="ar-undo">Annuler</button>
-      <button id="ar-close" class="primary">Fermer le pan</button>
-      <button id="ar-repere">Repère</button>
-      <button id="ar-exit">Quitter</button>
+      <div id="source" class="ko">recherche de surface…</div>
+      <button id="ar-place" class="place" disabled>Poser le point</button>
+      <div class="row">
+        <button id="ar-undo">Annuler</button>
+        <button id="ar-close">Fermer le pan</button>
+        <button id="ar-repere">Repère</button>
+        <button id="ar-exit">Quitter</button>
+      </div>
     </div>
   </div>
 

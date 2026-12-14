@@ -34,9 +34,10 @@ button.danger { border-color: #c0392b; color: #ff8a80; }
   position: absolute; top: 50%; left: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px;
   border: 2px solid rgba(255,255,255,.8); border-radius: 50%;
 }
-#bar {
-  position: absolute; left: 8px; right: 8px; bottom: 16px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
-  pointer-events: auto;
-}
-#bar button { padding: 14px 4px; font-size: .85rem; background: rgba(30,34,40,.85); }
-#bar button.primary { background: #ff6b35; }
+#bar { position: absolute; left: 8px; right: 8px; bottom: 16px; display: flex; flex-direction: column; gap: 8px; pointer-events: auto; }
+#bar .row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+#bar .row button { padding: 12px 4px; font-size: .82rem; background: rgba(30,34,40,.85); }
+#bar button.place { padding: 20px; font-size: 1.15rem; font-weight: 700; background: #ff6b35; border-color: #ff6b35; color: #111; }
+#bar button.place:disabled { background: rgba(80,80,80,.8); border-color: #555; color: #bbb; opacity: 1; }
+#source { align-self: center; padding: 4px 10px; border-radius: 6px; font-size: .85rem; background: rgba(0,0,0,.65); }
+#source.ok { color: #6dff9e; } #source.warn { color: #ffb74d; } #source.ko { color: #ff8a80; }

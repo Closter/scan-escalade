@@ -206,6 +206,14 @@ $('btn-clear').onclick = () => {
 };
 
 /* ---------------- Session RA (WebXR) ---------------- */
+/*
+ * Le point visé est TOUJOURS au centre de l'écran (cercle). Pour le trouver,
+ * trois sources sont essayées dans l'ordre :
+ *   1. carte de profondeur (WebXR depth-sensing) : marche sur n'importe quelle surface, dévers compris ;
+ *   2. hit-test ARCore sur les plans détectés (sol, murs verticaux) ;
+ *   3. plan estimé : prolongement de la dernière surface touchée (ou le sol, pour le 2e repère).
+ * Un point se pose avec le gros bouton « Poser » (ou en touchant l'écran).
+ */
 
 const btnAR = $('btn-ar');
 if (navigator.xr && navigator.xr.isSessionSupported) {
@@ -231,21 +239,22 @@ scene.add(room);
 const content = new THREE.Group();
 room.add(content);
 
+// Viseur posé sur la surface (disque orienté selon la normale)
 const reticle = new THREE.Mesh(
-  new THREE.RingGeometry(0.03, 0.045, 32).rotateX(-Math.PI / 2),
-  new THREE.MeshBasicMaterial({ color: 0x00ff88 })
+  new THREE.RingGeometry(0.025, 0.04, 32),
+  new THREE.MeshBasicMaterial({ color: 0x00ff88, side: THREE.DoubleSide, depthTest: false })
 );
-reticle.matrixAutoUpdate = false;
 reticle.visible = false;
+reticle.renderOrder = 10;
 scene.add(reticle);
 
-// Repère en cours de pose : marqueurs dans l'espace RA
 const markerGeo = new THREE.ConeGeometry(0.03, 0.08, 16).translate(0, 0.04, 0);
 const markers = new THREE.Group();
 scene.add(markers);
 const previewLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]),
-  new THREE.LineDashedMaterial({ color: 0xffd400, dashSize: 0.03, gapSize: 0.02 }));
+  new THREE.LineDashedMaterial({ color: 0xffd400, dashSize: 0.03, gapSize: 0.02, depthTest: false }));
 previewLine.visible = false;
+previewLine.renderOrder = 9;
 scene.add(previewLine);
 function setPreview(a, b) {
   const pos = previewLine.geometry.attributes.position;
@@ -256,24 +265,27 @@ function setPreview(a, b) {
   previewLine.visible = true;
 }
 
-let session = null, hitSource = null;
+let session = null, hitSource = null, depthOK = false;
 let repere = null;          // { O: Vector3, A?: Vector3, done: bool }
-let lastHit = null;         // Vector3 (espace RA)
+let target = null;          // { p: Vector3, n: Vector3, src: 'depth'|'plane'|'estimé', t }
+let lastSurface = null;     // { p, n } dernière surface fiable (pour l'estimation)
 let snapIndex = -1;
+const recent = [];          // derniers points mesurés (lissage)
 
-const statusEl = $('status'), distEl = $('dist');
+const statusEl = $('status'), distEl = $('dist'), srcEl = $('source'), btnPlace = $('ar-place');
 
-function setStatus() {
+function setStatus(msg) {
+  if (msg) { statusEl.innerHTML = msg; return; }
   if (!repere || !repere.done) {
     statusEl.innerHTML = !repere
-      ? '<b>Repère 1/2</b> : visez la marque d\'<b>origine</b> au sol et touchez l\'écran.'
-      : '<b>Repère 2/2</b> : visez une marque au sol <b>plus loin le long du mur</b> et touchez.';
+      ? '<b>Repère 1/2</b> : visez la marque d\'<b>origine</b> au sol puis « Poser ».'
+      : '<b>Repère 2/2</b> : visez une marque au sol <b>plus loin le long du mur</b> (1 m ou plus) puis « Poser ».';
     $('ar-close').disabled = true; return;
   }
   $('ar-close').disabled = currentPan.length < 3;
   statusEl.innerHTML = currentPan.length
-    ? `<b>Pan ${data.pans.length + 1}</b> : ${currentPan.length} coin(s). Touchez le coin suivant, puis « Fermer le pan ».`
-    : `${data.pans.length} pan(s). Touchez le <b>premier coin</b> d'un nouveau pan.`;
+    ? `<b>Pan ${data.pans.length + 1}</b> : ${currentPan.length} coin(s). Visez le coin suivant puis « Poser ».`
+    : `${data.pans.length} pan(s). Visez le <b>premier coin</b> d'un nouveau pan.`;
 }
 
 function applyRepere() {
@@ -284,46 +296,63 @@ function applyRepere() {
   const m = new THREE.Matrix4().makeBasis(ex, ey, ez);
   m.setPosition(O);
   room.matrix.copy(m);
-  room.matrixWorldNeedsUpdate = true;
   room.updateMatrixWorld(true);
   room.visible = true;
   markers.clear();
   refreshAR();
 }
 
-function refreshAR() {
-  buildContent(content);
-  setStatus();
-}
-
+function refreshAR() { buildContent(content); setStatus(); }
 function toRoom(vXR) { return room.worldToLocal(vXR.clone()); }
 function toXR(p) { return room.localToWorld(new THREE.Vector3(...p)); }
 
-function onSelect() {
-  if (!lastHit) return;
+// Point lissé : moyenne des dernières mesures proches (réduit le tremblement)
+function smoothedTarget() {
+  if (!target) return null;
+  const close = recent.filter(r => r.distanceTo(target.p) < 0.03);
+  if (close.length < 3) return target.p.clone();
+  const m = new THREE.Vector3();
+  close.forEach(r => m.add(r));
+  return m.divideScalar(close.length);
+}
+
+function placePoint() {
+  if (!target) {
+    flash('Aucune surface visée : balayez lentement la zone avec le téléphone.');
+    return;
+  }
+  const P = smoothedTarget();
+  navigator.vibrate?.(30);
   if (!repere) {
-    repere = { O: lastHit.clone(), done: false };
+    repere = { O: P.clone(), done: false };
     const m = new THREE.Mesh(markerGeo, new THREE.MeshBasicMaterial({ color: 0xff3355 }));
-    m.position.copy(lastHit); markers.add(m);
+    m.position.copy(P); markers.add(m);
     setStatus(); return;
   }
   if (!repere.done) {
-    if (lastHit.clone().setY(0).distanceTo(repere.O.clone().setY(0)) < 0.3) {
-      statusEl.innerHTML = 'Le 2<sup>e</sup> repère doit être à plus de 30 cm de l\'origine (1 m ou plus conseillé).'; return;
+    if (P.clone().setY(0).distanceTo(repere.O.clone().setY(0)) < 0.3) {
+      flash('Le 2<sup>e</sup> repère doit être à plus de 30 cm de l\'origine (1 m ou plus conseillé).'); return;
     }
-    repere.A = lastHit.clone(); repere.done = true;
+    repere.A = P.clone(); repere.done = true;
     applyRepere(); return;
   }
   let idx = snapIndex;
   if (idx < 0) {
-    const p = toRoom(lastHit);
+    const p = toRoom(P);
     data.points.push([p.x, p.y, p.z]);
     idx = data.points.length - 1;
   }
-  if (currentPan[currentPan.length - 1] === idx) return; // double tap au même endroit
-  if (currentPan.length >= 3 && idx === currentPan[0]) { closePan(); return; } // retour au 1er coin = fermer
+  if (currentPan[currentPan.length - 1] === idx) return;
+  if (currentPan.length >= 3 && idx === currentPan[0]) { closePan(); return; }
   currentPan.push(idx);
   save(); refreshAR();
+}
+
+let flashTimer = null;
+function flash(msg) {
+  setStatus(msg);
+  clearTimeout(flashTimer);
+  flashTimer = setTimeout(() => setStatus(), 2500);
 }
 
 function closePan() {
@@ -337,29 +366,43 @@ function undo() {
   if (!repere || !repere.done) { repere = null; markers.clear(); setStatus(); return; }
   if (currentPan.length) {
     const idx = currentPan.pop();
-    // supprime le point s'il n'est utilisé nulle part ailleurs et qu'il est le dernier créé
     const used = data.pans.some(p => p.includes(idx)) || currentPan.includes(idx);
     if (!used && idx === data.points.length - 1) data.points.pop();
   } else if (data.pans.length) {
-    currentPan = data.pans.pop(); // rouvre le dernier pan
+    currentPan = data.pans.pop();
   }
   save(); refreshAR();
 }
 
 async function startAR() {
   const overlay = $('overlay');
+  const base = {
+    requiredFeatures: ['hit-test'],
+    optionalFeatures: ['dom-overlay'],
+    domOverlay: { root: overlay },
+  };
   try {
+    // Essai avec la carte de profondeur, puis sans si le navigateur refuse
     session = await navigator.xr.requestSession('immersive-ar', {
-      requiredFeatures: ['hit-test'],
-      optionalFeatures: ['dom-overlay', 'local-floor'],
-      domOverlay: { root: overlay },
+      ...base,
+      optionalFeatures: ['dom-overlay', 'depth-sensing'],
+      depthSensing: { usagePreference: ['cpu-optimized'], dataFormatPreference: ['luminance-alpha', 'float32'] },
     });
   } catch (e) {
-    $('ar-msg').textContent = 'Impossible de démarrer la RA : ' + e.message; return;
+    try { session = await navigator.xr.requestSession('immersive-ar', base); }
+    catch (e2) { $('ar-msg').textContent = 'Impossible de démarrer la RA : ' + e2.message; return; }
   }
+  depthOK = session.depthUsage === 'cpu-optimized';
+  // three.js interroge la profondeur « GPU » ; en mode CPU cet appel lève une erreur : on la neutralise.
+  if (window.XRWebGLBinding && XRWebGLBinding.prototype.getDepthInformation && !XRWebGLBinding.prototype._patched) {
+    const orig = XRWebGLBinding.prototype.getDepthInformation;
+    XRWebGLBinding.prototype.getDepthInformation = function (v) { try { return orig.call(this, v); } catch (e) { return null; } };
+    XRWebGLBinding.prototype._patched = true;
+  }
+
   overlay.hidden = false;
   $('home').hidden = true;
-  // Empêche les boutons de l'overlay de déclencher un « select » (pose de point)
+  // Les boutons ne doivent pas déclencher un « select » (pose involontaire)
   $('bar').addEventListener('beforexrselect', e => e.preventDefault());
 
   renderer.setSize(innerWidth, innerHeight);
@@ -367,15 +410,12 @@ async function startAR() {
   await renderer.xr.setSession(session);
 
   const viewerSpace = await session.requestReferenceSpace('viewer');
-  try {
-    hitSource = await session.requestHitTestSource({ space: viewerSpace, entityTypes: ['plane', 'point'] });
-  } catch (e) {
-    hitSource = await session.requestHitTestSource({ space: viewerSpace });
-  }
+  hitSource = await session.requestHitTestSource({ space: viewerSpace });
 
   repere = null; currentPan = []; markers.clear(); room.visible = false;
+  target = null; lastSurface = null; recent.length = 0;
   setStatus();
-  session.addEventListener('select', onSelect);
+  session.addEventListener('select', placePoint);
   session.addEventListener('end', onEnd);
   renderer.setAnimationLoop(onXRFrame);
 }
@@ -386,57 +426,141 @@ function onEnd() {
   renderer.domElement.remove();
   $('overlay').hidden = true;
   $('home').hidden = false;
-  // un pan non fermé est abandonné (ses points restent)
   currentPan = [];
   save(); refreshHome(); resizePreview();
 }
 
-const tmp = new THREE.Vector3();
+/* --- Mesure du point visé --- */
+const camPos = new THREE.Vector3(), camDir = new THREE.Vector3(), camQ = new THREE.Quaternion();
+const UP = new THREE.Vector3(0, 1, 0);
+
+function depthAtCenter(frame, view) {
+  if (!depthOK) return 0;
+  let info;
+  try { info = frame.getDepthInformation(view); } catch (e) { depthOK = false; return 0; }
+  if (!info) return 0;
+  const s = [];
+  for (const [dx, dy] of [[0, 0], [0.01, 0], [-0.01, 0], [0, 0.01], [0, -0.01]]) {
+    const d = info.getDepthInMeters(0.5 + dx, 0.5 + dy);
+    if (d > 0.1 && d < 8) s.push(d);
+  }
+  if (s.length < 3) return 0;
+  s.sort((a, b) => a - b);
+  return s[Math.floor(s.length / 2)];
+}
+
+function rayPlane(p0, n) {
+  const denom = n.dot(camDir);
+  if (Math.abs(denom) < 0.15) return null;          // rayon presque parallèle au plan
+  const t = n.dot(new THREE.Vector3().subVectors(p0, camPos)) / denom;
+  if (t < 0.2 || t > 10) return null;
+  return camPos.clone().addScaledVector(camDir, t);
+}
+
 function onXRFrame(time, frame) {
   const refSpace = renderer.xr.getReferenceSpace();
-  lastHit = null; snapIndex = -1; reticle.visible = false;
-  if (frame && hitSource) {
-    const hits = frame.getHitTestResults(hitSource);
-    if (hits.length) {
-      const pose = hits[0].getPose(refSpace);
-      if (pose) {
-        reticle.matrix.fromArray(pose.transform.matrix);
-        reticle.visible = true;
-        lastHit = new THREE.Vector3().setFromMatrixPosition(reticle.matrix);
+  target = null; snapIndex = -1;
+  const pose = frame && frame.getViewerPose(refSpace);
+  if (pose) {
+    const view = pose.views[0];
+    const tr = view.transform;
+    camPos.set(tr.position.x, tr.position.y, tr.position.z);
+    camQ.set(tr.orientation.x, tr.orientation.y, tr.orientation.z, tr.orientation.w);
+    camDir.set(0, 0, -1).applyQuaternion(camQ);
+
+    // 2e repère : intersection avec le sol (hauteur de l'origine) -> toujours disponible
+    if (repere && !repere.done) {
+      const p = rayPlane(repere.O, UP);
+      if (p) target = { p, n: UP.clone(), src: 'sol' };
+    }
+
+    // 1. hit-test sur plan détecté
+    let hit = null;
+    if (hitSource) {
+      const hits = frame.getHitTestResults(hitSource);
+      if (hits.length) {
+        const hp = hits[0].getPose(refSpace);
+        if (hp) {
+          const m = new THREE.Matrix4().fromArray(hp.transform.matrix);
+          const p = new THREE.Vector3().setFromMatrixPosition(m);
+          const n = new THREE.Vector3(0, 1, 0).transformDirection(m);
+          hit = { p, n, src: 'plan' };
+        }
       }
+    }
+    // 2. carte de profondeur
+    const d = depthAtCenter(frame, view);
+    let depthPt = d ? { p: camPos.clone().addScaledVector(camDir, d), src: 'profondeur' } : null;
+
+    if (!target) {
+      if (depthPt && hit && Math.abs(depthPt.p.distanceTo(camPos) - hit.p.distanceTo(camPos)) < 0.08) {
+        target = hit;                                  // les deux concordent : plan (plus précis)
+      } else if (depthPt) {
+        // normale : celle du plan si proche, sinon face à la caméra
+        depthPt.n = hit && hit.p.distanceTo(depthPt.p) < 0.15 ? hit.n : camDir.clone().negate();
+        target = depthPt;
+      } else if (hit) {
+        target = hit;
+      } else if (lastSurface) {
+        const p = rayPlane(lastSurface.p, lastSurface.n);
+        if (p && p.distanceTo(lastSurface.p) < 3) target = { p, n: lastSurface.n.clone(), src: 'estimé' };
+      }
+    }
+    if (target && target.src !== 'estimé' && target.src !== 'sol' && target.src !== 'profondeur') {
+      lastSurface = { p: target.p.clone(), n: target.n.clone() };
     }
   }
 
+  // Lissage
+  if (target) { recent.push(target.p.clone()); if (recent.length > 8) recent.shift(); }
+  else recent.length = 0;
+
   // Aimantation sur un point existant
-  if (lastHit && repere && repere.done) {
+  if (target && repere && repere.done) {
     let best = SNAP_DIST;
     data.points.forEach((p, i) => {
-      const d = toXR(p).distanceTo(lastHit);
-      if (d < best) { best = d; snapIndex = i; }
+      const dd = toXR(p).distanceTo(target.p);
+      if (dd < best) { best = dd; snapIndex = i; }
     });
-    reticle.material.color.set(snapIndex >= 0 ? 0xffd400 : 0x00ff88);
   }
 
-  // Ligne + distance depuis le dernier coin
+  // Viseur
+  if (target) {
+    const p = snapIndex >= 0 ? toXR(data.points[snapIndex]) : target.p;
+    reticle.position.copy(p);
+    reticle.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), target.n);
+    reticle.visible = true;
+    const col = snapIndex >= 0 ? 0xffd400 : target.src === 'estimé' ? 0xff9100 : 0x00ff88;
+    reticle.material.color.set(col);
+  } else reticle.visible = false;
+
+  const labels = { plan: 'surface détectée', profondeur: 'profondeur', sol: 'sol', 'estimé': 'plan estimé (prudence)' };
+  srcEl.textContent = target
+    ? (snapIndex >= 0 ? 'point existant' : labels[target.src]) + (depthOK ? '' : ' · profondeur indispo')
+    : 'aucune surface : balayez lentement';
+  srcEl.className = target ? (target.src === 'estimé' ? 'warn' : 'ok') : 'ko';
+  btnPlace.disabled = !target;
+
+  // Ligne + distance
   const lastIdx = currentPan[currentPan.length - 1];
-  if (lastHit && lastIdx !== undefined) {
+  if (target && lastIdx !== undefined) {
     const from = toXR(data.points[lastIdx]);
-    const to = snapIndex >= 0 ? toXR(data.points[snapIndex]) : lastHit;
+    const to = snapIndex >= 0 ? toXR(data.points[snapIndex]) : target.p;
     setPreview(from, to);
     distEl.textContent = (from.distanceTo(to) * 100).toFixed(0) + ' cm';
-  } else if (lastHit && repere && !repere.done) {
-    setPreview(repere.O, lastHit);
-    distEl.textContent = (tmp.copy(lastHit).sub(repere.O).setY(0).length() * 100).toFixed(0) + ' cm';
+  } else if (target && repere && !repere.done) {
+    setPreview(repere.O, target.p);
+    distEl.textContent = (target.p.clone().sub(repere.O).setY(0).length() * 100).toFixed(0) + ' cm';
   } else {
     previewLine.visible = false;
-    distEl.textContent = lastHit && repere && repere.done
-      ? `h ${(toRoom(lastHit).y * 100).toFixed(0)} cm` : '';
+    distEl.textContent = target && repere && repere.done ? `h ${(toRoom(target.p).y * 100).toFixed(0)} cm` : '';
   }
 
   renderer.render(scene, camera);
 }
 
 btnAR.onclick = startAR;
+btnPlace.onclick = placePoint;
 $('ar-undo').onclick = undo;
 $('ar-close').onclick = closePan;
 $('ar-exit').onclick = () => session && session.end();
