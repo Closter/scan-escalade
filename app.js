@@ -266,6 +266,7 @@ function setPreview(a, b) {
 }
 
 let session = null, hitSource = null, depthOK = false;
+const diag = { hitTypes: '-', tracking: '-', hits: 0, depth: '-', frames: 0 };
 let repere = null;          // { O: Vector3, A?: Vector3, done: bool }
 let target = null;          // { p: Vector3, n: Vector3, src: 'depth'|'plane'|'estimé', t }
 let lastSurface = null;     // { p, n } dernière surface fiable (pour l'estimation)
@@ -381,7 +382,9 @@ async function startAR() {
     optionalFeatures: ['dom-overlay'],
     domOverlay: { root: overlay },
   };
+  const wantDepth = $('opt-depth').checked;
   try {
+    if (!wantDepth) throw new Error('sans profondeur');
     // Essai avec la carte de profondeur, puis sans si le navigateur refuse
     session = await navigator.xr.requestSession('immersive-ar', {
       ...base,
@@ -410,7 +413,15 @@ async function startAR() {
   await renderer.xr.setSession(session);
 
   const viewerSpace = await session.requestReferenceSpace('viewer');
-  hitSource = await session.requestHitTestSource({ space: viewerSpace });
+  // « point » = points caractéristiques (texture), plus permissif que les seuls plans
+  hitSource = null;
+  for (const types of [['plane', 'point'], ['point'], null]) {
+    try {
+      hitSource = await session.requestHitTestSource(types ? { space: viewerSpace, entityTypes: types } : { space: viewerSpace });
+      diag.hitTypes = types ? types.join('+') : 'défaut';
+      break;
+    } catch (e) { /* type non supporté : on essaie le suivant */ }
+  }
 
   repere = null; currentPan = []; markers.clear(); room.visible = false;
   target = null; lastSurface = null; recent.length = 0;
@@ -435,10 +446,11 @@ const camPos = new THREE.Vector3(), camDir = new THREE.Vector3(), camQ = new THR
 const UP = new THREE.Vector3(0, 1, 0);
 
 function depthAtCenter(frame, view) {
-  if (!depthOK) return 0;
+  if (!depthOK) { diag.depth = 'off'; return 0; }
   let info;
-  try { info = frame.getDepthInformation(view); } catch (e) { depthOK = false; return 0; }
-  if (!info) return 0;
+  try { info = frame.getDepthInformation(view); } catch (e) { depthOK = false; diag.depth = 'erreur ' + e.name; return 0; }
+  if (!info) { diag.depth = 'pas de données'; return 0; }
+  diag.depth = 'centre ' + info.getDepthInMeters(0.5, 0.5).toFixed(2) + ' m';
   const s = [];
   for (const [dx, dy] of [[0, 0], [0.01, 0], [-0.01, 0], [0, 0.01], [0, -0.01]]) {
     const d = info.getDepthInMeters(0.5 + dx, 0.5 + dy);
@@ -472,6 +484,8 @@ function xrFrame(frame) {
   const refSpace = renderer.xr.getReferenceSpace();
   target = null; snapIndex = -1;
   const pose = frame && frame.getViewerPose(refSpace);
+  diag.frames++;
+  diag.tracking = !pose ? 'aucun' : pose.emulatedPosition ? 'perdu' : 'ok';
   if (pose) {
     const view = pose.views[0];
     const tr = view.transform;
@@ -489,6 +503,7 @@ function xrFrame(frame) {
     let hit = null;
     if (hitSource) {
       const hits = frame.getHitTestResults(hitSource);
+      diag.hits = hits.length;
       if (hits.length) {
         const hp = hits[0].getPose(refSpace);
         if (hp) {
@@ -546,6 +561,7 @@ function xrFrame(frame) {
   } else reticle.visible = false;
 
   const labels = { plan: 'surface détectée', profondeur: 'profondeur', sol: 'sol', 'estimé': 'plan estimé (prudence)' };
+  $('diag').textContent = `suivi ${diag.tracking} · hits ${diag.hits} (${diag.hitTypes}) · prof. ${diag.depth} · img ${diag.frames}`;
   srcEl.textContent = target
     ? (snapIndex >= 0 ? 'point existant' : labels[target.src]) + (depthOK ? '' : ' · profondeur indispo')
     : 'aucune surface : balayez lentement';

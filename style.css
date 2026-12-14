@@ -41,3 +41,6 @@ button.danger { border-color: #c0392b; color: #ff8a80; }
 #bar button.place:disabled { background: rgba(80,80,80,.8); border-color: #555; color: #bbb; opacity: 1; }
 #source { align-self: center; padding: 4px 10px; border-radius: 6px; font-size: .85rem; background: rgba(0,0,0,.65); }
 #source.ok { color: #6dff9e; } #source.warn { color: #ffb74d; } #source.ko { color: #ff8a80; }
+
+.opt { display: flex; gap: 8px; align-items: center; margin-top: 10px; font-size: .9rem; color: #c9cdd2; }
+#diag { align-self: center; font-size: .72rem; color: #ccc; background: rgba(0,0,0,.55); padding: 2px 8px; border-radius: 6px; }
