@@ -393,12 +393,12 @@ async function startAR() {
     catch (e2) { $('ar-msg').textContent = 'Impossible de démarrer la RA : ' + e2.message; return; }
   }
   depthOK = session.depthUsage === 'cpu-optimized';
-  // three.js interroge la profondeur « GPU » ; en mode CPU cet appel lève une erreur : on la neutralise.
-  if (window.XRWebGLBinding && XRWebGLBinding.prototype.getDepthInformation && !XRWebGLBinding.prototype._patched) {
-    const orig = XRWebGLBinding.prototype.getDepthInformation;
-    XRWebGLBinding.prototype.getDepthInformation = function (v) { try { return orig.call(this, v); } catch (e) { return null; } };
-    XRWebGLBinding.prototype._patched = true;
-  }
+  // three.js lit la profondeur côté GPU dès que « depth-sensing » est actif, ce qui plante en mode CPU
+  // (et bloquait toute la boucle d'affichage). On lui masque cette fonctionnalité : on lit la profondeur nous-mêmes.
+  try {
+    const feats = (session.enabledFeatures || []).filter(f => f !== 'depth-sensing');
+    Object.defineProperty(session, 'enabledFeatures', { value: feats, configurable: true });
+  } catch (e) { depthOK = false; }
 
   overlay.hidden = false;
   $('home').hidden = true;
@@ -457,7 +457,18 @@ function rayPlane(p0, n) {
   return camPos.clone().addScaledVector(camDir, t);
 }
 
+let frameError = 0;
 function onXRFrame(time, frame) {
+  try { xrFrame(frame); }
+  catch (e) {
+    // Une erreur ne doit jamais figer l'affichage : on la montre et on continue
+    if (frameError++ < 3) console.error(e);
+    srcEl.textContent = 'erreur : ' + e.message; srcEl.className = 'ko';
+    renderer.render(scene, camera);
+  }
+}
+
+function xrFrame(frame) {
   const refSpace = renderer.xr.getReferenceSpace();
   target = null; snapIndex = -1;
   const pose = frame && frame.getViewerPose(refSpace);
