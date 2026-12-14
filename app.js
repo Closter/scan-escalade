@@ -489,10 +489,14 @@ function onXRFrame(time, frame) {
 
 function xrFrame(frame) {
   const refSpace = renderer.xr.getReferenceSpace();
-  target = null; snapIndex = -1;
+  snapIndex = -1;
   const pose = frame && frame.getViewerPose(refSpace);
   diag.frames++;
-  diag.tracking = !pose ? 'aucun' : pose.emulatedPosition ? 'perdu' : 'ok';
+  diag.ok = (diag.ok || 0) + (pose && !pose.emulatedPosition ? 1 : 0);
+  diag.tracking = (!pose ? 'aucun' : pose.emulatedPosition ? 'perdu' : 'ok') + ` ${Math.round(100 * diag.ok / diag.frames)}%`;
+  // Sans pose sur cette image : on garde brièvement la dernière visée au lieu de tout effacer
+  const now = performance.now();
+  if (pose || !target || now - (target.t || 0) > 400) target = null;
   if (pose) {
     const view = pose.views[0];
     const tr = view.transform;
@@ -539,6 +543,7 @@ function xrFrame(frame) {
         if (p && p.distanceTo(lastSurface.p) < 3) target = { p, n: lastSurface.n.clone(), src: 'estimé' };
       }
     }
+    if (target) target.t = now;
     if (target && target.src !== 'estimé' && target.src !== 'sol' && target.src !== 'profondeur') {
       lastSurface = { p: target.p.clone(), n: target.n.clone() };
     }
@@ -568,7 +573,7 @@ function xrFrame(frame) {
   } else reticle.visible = false;
 
   const labels = { plan: 'surface détectée', profondeur: 'profondeur', sol: 'sol', 'estimé': 'plan estimé (prudence)' };
-  $('diag').textContent = `suivi ${diag.tracking} · hits ${diag.hits} (${diag.hitTypes}) · prof. ${diag.depth} · img ${diag.frames}`;
+  $('diag').textContent = `v6 · suivi ${diag.tracking} · hits ${diag.hits} (${diag.hitTypes}) · prof. ${diag.depth} · img ${diag.frames}`;
   srcEl.textContent = target
     ? (snapIndex >= 0 ? 'point existant' : labels[target.src]) + (depthOK ? '' : ' · profondeur indispo')
     : 'aucune surface : balayez lentement';
