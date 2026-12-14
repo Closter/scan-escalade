@@ -183,7 +183,8 @@ function resizePreview() {
 addEventListener('resize', resizePreview);
 resizePreview();
 refreshHome();
-pvRenderer.setAnimationLoop(() => { pvControls.update(); pvRenderer.render(pvScene, pvCam); });
+const pvLoop = () => { pvControls.update(); pvRenderer.render(pvScene, pvCam); };
+pvRenderer.setAnimationLoop(pvLoop);
 
 $('btn-obj').onclick = exportOBJ;
 $('btn-csv').onclick = () => data.points.length
@@ -384,7 +385,6 @@ async function startAR() {
   };
   const wantDepth = $('opt-depth').checked;
   try {
-    if (!wantDepth) throw new Error('sans profondeur');
     // Essai avec la carte de profondeur, puis sans si le navigateur refuse
     session = await navigator.xr.requestSession('immersive-ar', {
       ...base,
@@ -395,7 +395,8 @@ async function startAR() {
     try { session = await navigator.xr.requestSession('immersive-ar', base); }
     catch (e2) { $('ar-msg').textContent = 'Impossible de démarrer la RA : ' + e2.message; return; }
   }
-  depthOK = session.depthUsage === 'cpu-optimized';
+  // La session est toujours demandée de la même façon ; la case décide seulement si on utilise la profondeur
+  depthOK = wantDepth && session.depthUsage === 'cpu-optimized';
   // three.js lit la profondeur côté GPU dès que « depth-sensing » est actif, ce qui plante en mode CPU
   // (et bloquait toute la boucle d'affichage). On lui masque cette fonctionnalité : on lit la profondeur nous-mêmes.
   try {
@@ -410,6 +411,11 @@ async function startAR() {
 
   renderer.setSize(innerWidth, innerHeight);
   document.body.appendChild(renderer.domElement);
+  // IMPORTANT : la boucle doit être définie AVANT setSession. Sinon three.js relance aussi la boucle
+  // du navigateur, et notre fonction est appelée une image sur deux sans données RA (frame vide) :
+  // le point visé était effacé en permanence.
+  pvRenderer.setAnimationLoop(null);   // l'aperçu est inutile pendant la RA
+  renderer.setAnimationLoop(onXRFrame);
   await renderer.xr.setSession(session);
 
   const viewerSpace = await session.requestReferenceSpace('viewer');
@@ -428,11 +434,11 @@ async function startAR() {
   setStatus();
   session.addEventListener('select', placePoint);
   session.addEventListener('end', onEnd);
-  renderer.setAnimationLoop(onXRFrame);
 }
 
 function onEnd() {
   renderer.setAnimationLoop(null);
+  pvRenderer.setAnimationLoop(pvLoop);
   hitSource = null; session = null;
   renderer.domElement.remove();
   $('overlay').hidden = true;
@@ -471,6 +477,7 @@ function rayPlane(p0, n) {
 
 let frameError = 0;
 function onXRFrame(time, frame) {
+  if (!frame) return;   // appel hors RA (boucle du navigateur) : ignoré
   try { xrFrame(frame); }
   catch (e) {
     // Une erreur ne doit jamais figer l'affichage : on la montre et on continue
