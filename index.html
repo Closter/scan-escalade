@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>Scan escalade</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+</head>
+<body>
+  <!-- Écran d'accueil (hors RA) -->
+  <main id="home">
+    <header>
+      <h1>Scan escalade</h1>
+      <p class="sub">Relevé des pans d'un mur en réalité augmentée, export pour Oblyk et Fusion 360.</p>
+    </header>
+
+    <section class="card">
+      <button id="btn-ar" class="primary" disabled>Vérification de la RA…</button>
+      <p id="ar-msg" class="msg"></p>
+    </section>
+
+    <section class="card">
+      <h2>Relevé en cours</h2>
+      <p id="stats">Aucun point.</p>
+      <div id="preview"></div>
+      <div class="grid">
+        <button id="btn-obj">Exporter OBJ (zip Oblyk)</button>
+        <button id="btn-csv">Exporter CSV (Fusion)</button>
+        <button id="btn-json">Sauvegarde JSON</button>
+        <label class="btn">Importer JSON<input id="in-json" type="file" accept=".json,application/json" hidden></label>
+        <button id="btn-clear" class="danger">Tout effacer</button>
+      </div>
+    </section>
+
+    <section class="card help">
+      <h2>Mode d'emploi</h2>
+      <ol>
+        <li><b>Repère</b> : collez deux repères au sol (ruban adhésif) au pied du mur. Touchez d'abord l'<b>origine</b>, puis un point <b>plus loin le long du mur</b>. Ce repère sert à retrouver les mêmes coordonnées d'une session à l'autre.</li>
+        <li><b>Pans</b> : touchez les coins d'un pan dans l'ordre (en faisant le tour), puis « Fermer le pan ». Un point visé à moins de 6 cm d'un point existant est réutilisé (coins partagés entre pans).</li>
+        <li>Bougez lentement le téléphone au début pour que la caméra détecte sol et mur. Les surfaces texturées (prises) sont mieux détectées.</li>
+        <li>Les dévers sont moins bien détectés : contrôlez quelques cotes au mètre.</li>
+      </ol>
+    </section>
+  </main>
+
+  <!-- Interface superposée pendant la session RA -->
+  <div id="overlay" hidden>
+    <div id="status"></div>
+    <div id="dist"></div>
+    <div class="crosshair"></div>
+    <div id="bar">
+      <button id="ar-undo">Annuler</button>
+      <button id="ar-close" class="primary">Fermer le pan</button>
+      <button id="ar-repere">Repère</button>
+      <button id="ar-exit">Quitter</button>
+    </div>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

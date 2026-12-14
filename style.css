@@ -1,0 +1,42 @@
+* { box-sizing: border-box; }
+html, body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #111418; color: #e8eaed; }
+#home { max-width: 640px; margin: 0 auto; padding: 16px; }
+h1 { margin: 8px 0 4px; font-size: 1.6rem; }
+h2 { font-size: 1.1rem; margin: 0 0 8px; }
+.sub { color: #9aa0a6; margin: 0 0 16px; }
+.card { background: #1c2026; border-radius: 12px; padding: 14px; margin-bottom: 14px; }
+.msg { color: #f6ae2d; font-size: .9rem; margin: 8px 0 0; }
+button, .btn {
+  font: inherit; font-size: .95rem; padding: 12px 10px; border-radius: 10px; border: 1px solid #3a414b;
+  background: #262b33; color: #e8eaed; cursor: pointer; text-align: center; display: block; width: 100%;
+}
+button:disabled { opacity: .5; }
+button.primary { background: #ff6b35; border-color: #ff6b35; color: #111; font-weight: 600; }
+button.danger { border-color: #c0392b; color: #ff8a80; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+#preview { width: 100%; height: 280px; border-radius: 10px; overflow: hidden; background: #0b0d10; touch-action: none; }
+.help ol { padding-left: 20px; margin: 0; line-height: 1.45; font-size: .92rem; }
+.help li { margin-bottom: 6px; }
+
+/* Overlay RA */
+#overlay { position: fixed; inset: 0; pointer-events: none; }
+#overlay[hidden] { display: none; }
+#status {
+  position: absolute; top: 12px; left: 12px; right: 12px; padding: 10px 12px; border-radius: 10px;
+  background: rgba(0,0,0,.65); font-size: .95rem; line-height: 1.35;
+}
+#dist {
+  position: absolute; top: 50%; left: 50%; transform: translate(-50%, 28px);
+  background: rgba(0,0,0,.6); padding: 3px 8px; border-radius: 6px; font-size: .85rem;
+}
+#dist:empty { display: none; }
+.crosshair {
+  position: absolute; top: 50%; left: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px;
+  border: 2px solid rgba(255,255,255,.8); border-radius: 50%;
+}
+#bar {
+  position: absolute; left: 8px; right: 8px; bottom: 16px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
+  pointer-events: auto;
+}
+#bar button { padding: 14px 4px; font-size: .85rem; background: rgba(30,34,40,.85); }
+#bar button.primary { background: #ff6b35; }
