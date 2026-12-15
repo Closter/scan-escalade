@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <title>Scan escalade</title>
-  <link rel="stylesheet" href="style.css?v=6">
+  <link rel="stylesheet" href="style.css?v=7">
   <script type="importmap">
   {
     "imports": {
@@ -20,11 +20,12 @@
   <main id="home">
     <header>
       <h1>Scan escalade</h1>
-      <p class="sub">Relevé des pans d'un mur en réalité augmentée, export pour Oblyk et Fusion 360. <small>(version 6)</small></p>
+      <p class="sub">Relevé des pans d'un mur en réalité augmentée, export pour Oblyk et Fusion 360. <small>(version 7)</small></p>
     </header>
 
     <section class="card">
       <button id="btn-ar" class="primary" disabled>Vérification de la RA…</button>
+      <label class="opt"><input type="checkbox" id="opt-snap" checked> Aimanter sur les coins (12 cm) et arêtes (10 cm) existants</label>
       <label class="opt"><input type="checkbox" id="opt-depth" checked> Utiliser la carte de profondeur (recommandé pour les dévers)</label>
       <p id="ar-msg" class="msg"></p>
     </section>
@@ -46,8 +47,8 @@
       <h2>Mode d'emploi</h2>
       <ol>
         <li><b>Repère</b> : collez deux repères au sol (ruban adhésif) au pied du mur. Visez d'abord l'<b>origine</b> avec le cercle central et appuyez sur « Poser le point », puis un point <b>plus loin le long du mur</b>. Ce repère sert à retrouver les mêmes coordonnées d'une session à l'autre.</li>
-        <li><b>Pans</b> : visez les coins d'un pan dans l'ordre (en faisant le tour), puis « Fermer le pan ». Un point visé à moins de 6 cm d'un point existant est réutilisé (coins partagés entre pans).</li>
-        <li>Au démarrage, balayez lentement le sol et le mur pendant quelques secondes. Le bandeau au-dessus du bouton indique la source de la mesure : <b>vert</b> = surface mesurée, <b>orange</b> = plan estimé (prolongement de la dernière surface, à vérifier), <b>rouge</b> = rien de visé. Le viseur devient <b>jaune</b> sur un point existant.</li>
+        <li><b>Pans</b> : visez les coins d'un pan dans l'ordre (en faisant le tour), puis « Fermer le pan ». Aimantation : un point visé à moins de 12 cm d'un coin existant le réutilise (viseur <b>jaune</b>) ; à moins de 10 cm d'une arête existante, il se pose exactement sur cette arête (viseur <b>bleu</b>) et le pan voisin est mis à jour. Les pans restent ainsi raccordés sans décalage.</li>
+        <li>Au démarrage, balayez lentement le sol et le mur pendant quelques secondes. Le bandeau au-dessus du bouton indique la source de la mesure : <b>vert</b> = surface mesurée, <b>orange</b> = plan estimé (prolongement de la dernière surface, à vérifier), <b>rouge</b> = rien de visé. </li>
         <li>Les dévers sont moins bien détectés : contrôlez quelques cotes au mètre.</li>
       </ol>
     </section>
@@ -71,6 +72,6 @@
     </div>
   </div>
 
-  <script type="module" src="app.js?v=6"></script>
+  <script type="module" src="app.js?v=7"></script>
 </body>
 </html>

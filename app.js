@@ -11,7 +11,9 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
  * sur les mêmes marques au sol pour retrouver les mêmes coordonnées.
  * ------------------------------------------------------------------ */
 const STORAGE_KEY = 'scan-escalade-v1';
-const SNAP_DIST = 0.06; // m : réutilise un point existant si on vise à moins de 6 cm
+// Aimantation : évite les petits décalages entre pans voisins
+const SNAP_POINT = 0.12; // m : réutilise un coin existant si on vise à moins de 12 cm
+const SNAP_EDGE = 0.10;  // m : sinon, pose le point SUR une arête existante si on vise à moins de 10 cm
 
 let data = load();          // { points: [[x,y,z],...], pans: [[i,j,k,...],...] }
 let currentPan = [];        // indices des points du pan en cours
@@ -271,7 +273,7 @@ const diag = { hitTypes: '-', tracking: '-', hits: 0, depth: '-', frames: 0 };
 let repere = null;          // { O: Vector3, A?: Vector3, done: bool }
 let target = null;          // { p: Vector3, n: Vector3, src: 'depth'|'plane'|'estimé', t }
 let lastSurface = null;     // { p, n } dernière surface fiable (pour l'estimation)
-let snapIndex = -1;
+let snap = null;            // { type: 'point', idx } | { type: 'edge', a, b, p: [x,y,z] } (repère salle)
 const recent = [];          // derniers points mesurés (lissage)
 
 const statusEl = $('status'), distEl = $('dist'), srcEl = $('source'), btnPlace = $('ar-place');
@@ -338,8 +340,14 @@ function placePoint() {
     repere.A = P.clone(); repere.done = true;
     applyRepere(); return;
   }
-  let idx = snapIndex;
-  if (idx < 0) {
+  let idx;
+  if (snap && snap.type === 'point') {
+    idx = snap.idx;
+  } else if (snap && snap.type === 'edge') {
+    data.points.push(snap.p.slice());
+    idx = data.points.length - 1;
+    splitEdge(snap.a, snap.b, idx);
+  } else {
     const p = toRoom(P);
     data.points.push([p.x, p.y, p.z]);
     idx = data.points.length - 1;
@@ -348,6 +356,49 @@ function placePoint() {
   if (currentPan.length >= 3 && idx === currentPan[0]) { closePan(); return; }
   currentPan.push(idx);
   save(); refreshAR();
+}
+
+// Insère le point idx au milieu de l'arête (a,b) dans tous les pans qui la contiennent :
+// les pans voisins restent raccordés, sans trou ni décalage.
+function splitEdge(a, b, idx) {
+  for (const pan of [...data.pans, currentPan]) {
+    for (let k = 0; k < pan.length; k++) {
+      const i = pan[k], j = pan[(k + 1) % pan.length];
+      if (pan === currentPan && k === pan.length - 1) break; // le pan en cours n'est pas fermé
+      if ((i === a && j === b) || (i === b && j === a)) { pan.splice(k + 1, 0, idx); break; }
+    }
+  }
+}
+
+// Cherche l'aimantation pour une position visée (repère salle) : coin d'abord, puis arête
+function findSnap(v) {
+  let best = SNAP_POINT, res = null;
+  data.points.forEach((p, i) => {
+    const d = v.distanceTo(new THREE.Vector3(...p));
+    if (d < best) { best = d; res = { type: 'point', idx: i }; }
+  });
+  if (res) return res;
+  best = SNAP_EDGE;
+  const A = new THREE.Vector3(), B = new THREE.Vector3(), AB = new THREE.Vector3(), Q = new THREE.Vector3();
+  const seen = new Set();
+  const edges = [];
+  for (const pan of data.pans) pan.forEach((i, k) => edges.push([i, pan[(k + 1) % pan.length]]));
+  for (let k = 0; k < currentPan.length - 1; k++) edges.push([currentPan[k], currentPan[k + 1]]);
+  for (const [a, b] of edges) {
+    const key = a < b ? a + '-' + b : b + '-' + a;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    A.set(...data.points[a]); B.set(...data.points[b]);
+    AB.subVectors(B, A);
+    const len2 = AB.lengthSq();
+    if (len2 < 1e-6) continue;
+    const t = Q.subVectors(v, A).dot(AB) / len2;
+    if (t < 0.02 || t > 0.98) continue;
+    Q.copy(A).addScaledVector(AB, t);
+    const d = Q.distanceTo(v);
+    if (d < best) { best = d; res = { type: 'edge', a, b, p: [Q.x, Q.y, Q.z] }; }
+  }
+  return res;
 }
 
 let flashTimer = null;
@@ -489,7 +540,7 @@ function onXRFrame(time, frame) {
 
 function xrFrame(frame) {
   const refSpace = renderer.xr.getReferenceSpace();
-  snapIndex = -1;
+  snap = null;
   const pose = frame && frame.getViewerPose(refSpace);
   diag.frames++;
   diag.ok = (diag.ok || 0) + (pose && !pose.emulatedPosition ? 1 : 0);
@@ -553,29 +604,24 @@ function xrFrame(frame) {
   if (target) { recent.push(target.p.clone()); if (recent.length > 8) recent.shift(); }
   else recent.length = 0;
 
-  // Aimantation sur un point existant
-  if (target && repere && repere.done) {
-    let best = SNAP_DIST;
-    data.points.forEach((p, i) => {
-      const dd = toXR(p).distanceTo(target.p);
-      if (dd < best) { best = dd; snapIndex = i; }
-    });
-  }
+  // Aimantation sur un coin ou une arête existants
+  if (target && repere && repere.done && $('opt-snap').checked) snap = findSnap(toRoom(target.p));
+  const snapXR = !snap ? null : snap.type === 'point' ? toXR(data.points[snap.idx]) : toXR(snap.p);
 
   // Viseur
   if (target) {
-    const p = snapIndex >= 0 ? toXR(data.points[snapIndex]) : target.p;
+    const p = snapXR || target.p;
     reticle.position.copy(p);
     reticle.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), target.n);
     reticle.visible = true;
-    const col = snapIndex >= 0 ? 0xffd400 : target.src === 'estimé' ? 0xff9100 : 0x00ff88;
+    const col = snap ? (snap.type === 'point' ? 0xffd400 : 0x00d8ff) : target.src === 'estimé' ? 0xff9100 : 0x00ff88;
     reticle.material.color.set(col);
   } else reticle.visible = false;
 
   const labels = { plan: 'surface détectée', profondeur: 'profondeur', sol: 'sol', 'estimé': 'plan estimé (prudence)' };
-  $('diag').textContent = `v6 · suivi ${diag.tracking} · hits ${diag.hits} (${diag.hitTypes}) · prof. ${diag.depth} · img ${diag.frames}`;
+  $('diag').textContent = `v7 · suivi ${diag.tracking} · hits ${diag.hits} (${diag.hitTypes}) · prof. ${diag.depth} · img ${diag.frames}`;
   srcEl.textContent = target
-    ? (snapIndex >= 0 ? 'point existant' : labels[target.src]) + (depthOK ? '' : ' · profondeur indispo')
+    ? (snap ? (snap.type === 'point' ? 'aimanté : coin existant' : 'aimanté : sur une arête') : labels[target.src]) + (depthOK ? '' : ' · profondeur indispo')
     : 'aucune surface : balayez lentement';
   srcEl.className = target ? (target.src === 'estimé' ? 'warn' : 'ok') : 'ko';
   btnPlace.disabled = !target;
@@ -584,7 +630,7 @@ function xrFrame(frame) {
   const lastIdx = currentPan[currentPan.length - 1];
   if (target && lastIdx !== undefined) {
     const from = toXR(data.points[lastIdx]);
-    const to = snapIndex >= 0 ? toXR(data.points[snapIndex]) : target.p;
+    const to = snapXR || target.p;
     setPreview(from, to);
     distEl.textContent = (from.distanceTo(to) * 100).toFixed(0) + ' cm';
   } else if (target && repere && !repere.done) {
@@ -592,7 +638,7 @@ function xrFrame(frame) {
     distEl.textContent = (target.p.clone().sub(repere.O).setY(0).length() * 100).toFixed(0) + ' cm';
   } else {
     previewLine.visible = false;
-    distEl.textContent = target && repere && repere.done ? `h ${(toRoom(target.p).y * 100).toFixed(0)} cm` : '';
+    distEl.textContent = target && repere && repere.done ? `h ${(toRoom(snapXR || target.p).y * 100).toFixed(0)} cm` : '';
   }
 
   renderer.render(scene, camera);
@@ -607,3 +653,8 @@ $('ar-repere').onclick = () => {
   if (!confirm('Reposer le repère au sol ? (les points déjà relevés sont conservés)')) return;
   repere = null; currentPan = []; room.visible = false; markers.clear(); setStatus();
 };
+
+// Point d'accès pour les tests automatisés (tests/smoke.py), actif seulement avec ?test
+if (new URLSearchParams(location.search).has('test')) {
+  window.__test = { findSnap, splitEdge, triangulatePan, buildOBJ, buildCSV, getData: () => data, setCurrentPan: p => { currentPan = p; }, V: THREE.Vector3 };
+}
