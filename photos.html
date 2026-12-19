@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>Scan escalade — relevé par photos</title>
+  <link rel="stylesheet" href="style.css?v=8">
+  <link rel="stylesheet" href="photos.css?v=8">
+</head>
+<body>
+  <main id="ph">
+    <header class="ph-head">
+      <a href="./?v=8" class="back">← Accueil</a>
+      <h1>Relevé par photos <small>(version 8)</small></h1>
+    </header>
+
+    <!-- 1. Photos -->
+    <section class="card">
+      <h2>1. Deux photos du même secteur</h2>
+      <p class="hint">Prises depuis deux endroits écartés de quelques mètres, sans zoom. Les coins des pans doivent être visibles sur les deux. Choisissez les fichiers d'origine (pas une capture) : la focale est lue dans la photo.</p>
+      <div class="grid">
+        <label class="btn">Photo A<input id="file-a" type="file" accept="image/*" hidden></label>
+        <label class="btn">Photo B<input id="file-b" type="file" accept="image/*" hidden></label>
+      </div>
+      <p id="photo-info" class="hint"></p>
+    </section>
+
+    <!-- 2. Pointage -->
+    <section class="card">
+      <div class="tabs">
+        <button id="tab-a" class="tab on">Photo A</button>
+        <button id="tab-b" class="tab">Photo B</button>
+        <span class="spacer"></span>
+        <button id="mode-pts" class="tab on">Points</button>
+        <button id="mode-pans" class="tab">Pans</button>
+      </div>
+      <div id="viewer">
+        <canvas id="cv"></canvas>
+        <canvas id="loupe" width="180" height="180" hidden></canvas>
+        <div id="empty">Chargez les deux photos.</div>
+      </div>
+      <p id="help" class="hint"></p>
+
+      <div id="ui-pts">
+        <div class="row">
+          <button id="pt-new" class="primary">+ Nouveau point</button>
+          <button id="pt-next">Point suivant</button>
+          <button id="pt-del" class="danger">Supprimer</button>
+        </div>
+        <div class="row nudge">
+          <span id="pt-label">—</span>
+          <label class="opt"><input type="checkbox" id="pt-floor"> au sol</label>
+          <button data-dx="-1">←</button><button data-dy="-1">↑</button><button data-dy="1">↓</button><button data-dx="1">→</button>
+        </div>
+        <div id="chips" class="chips"></div>
+      </div>
+
+      <div id="ui-pans" hidden>
+        <div class="row">
+          <button id="pan-new" class="primary">+ Nouveau pan</button>
+          <button id="pan-close">Fermer le pan</button>
+          <button id="pan-undo">Annuler</button>
+          <button id="pan-del" class="danger">Suppr. pan</button>
+        </div>
+        <div id="pan-list" class="chips"></div>
+      </div>
+    </section>
+
+    <!-- 3. Calcul -->
+    <section class="card">
+      <h2>3. Échelle et calcul</h2>
+      <div class="row scale">
+        <select id="sc-a"></select> ↔ <select id="sc-b"></select>
+        <input id="sc-d" type="number" step="0.01" min="0" placeholder="distance (m)">
+      </div>
+      <p class="hint">Une distance mesurée au mètre entre deux points pointés. Sans elle, le modèle est à une échelle arbitraire. Cochez « au sol » sur au moins 3 points du pied du mur pour trouver la verticale.</p>
+      <button id="compute" class="primary">Calculer le modèle 3D</button>
+      <div id="report"></div>
+      <div id="save-row" hidden>
+        <button id="save-replace" class="primary">Enregistrer comme relevé de l'appli (remplace l'actuel)</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <button id="reset" class="danger">Tout effacer (points et pans)</button>
+    </section>
+  </main>
+  <script type="module" src="photos.js?v=8"></script>
+</body>
+</html>

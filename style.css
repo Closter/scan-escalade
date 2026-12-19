@@ -44,3 +44,6 @@ button.danger { border-color: #c0392b; color: #ff8a80; }
 
 .opt { display: flex; gap: 8px; align-items: center; margin-top: 10px; font-size: .9rem; color: #c9cdd2; }
 #diag { align-self: center; font-size: .72rem; color: #ccc; background: rgba(0,0,0,.55); padding: 2px 8px; border-radius: 6px; }
+
+a.btn { text-decoration: none; box-sizing: border-box; }
+a.primary-link { background: #ff6b35; border-color: #ff6b35; color: #111; font-weight: 600; }

@@ -1,6 +1,7 @@
 {
   "name": "scan-escalade",
   "private": true,
+  "type": "module",
   "description": "Dépendances de test uniquement : l'app charge three et jszip depuis un CDN.",
   "scripts": { "test": "python3 tests/smoke.py" },
   "devDependencies": { "three": "0.170.0", "jszip": "3.10.1" }

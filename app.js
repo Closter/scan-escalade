@@ -619,7 +619,7 @@ function xrFrame(frame) {
   } else reticle.visible = false;
 
   const labels = { plan: 'surface détectée', profondeur: 'profondeur', sol: 'sol', 'estimé': 'plan estimé (prudence)' };
-  $('diag').textContent = `v7 · suivi ${diag.tracking} · hits ${diag.hits} (${diag.hitTypes}) · prof. ${diag.depth} · img ${diag.frames}`;
+  $('diag').textContent = `v8 · suivi ${diag.tracking} · hits ${diag.hits} (${diag.hitTypes}) · prof. ${diag.depth} · img ${diag.frames}`;
   srcEl.textContent = target
     ? (snap ? (snap.type === 'point' ? 'aimanté : coin existant' : 'aimanté : sur une arête') : labels[target.src]) + (depthOK ? '' : ' · profondeur indispo')
     : 'aucune surface : balayez lentement';

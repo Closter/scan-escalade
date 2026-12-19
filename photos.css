@@ -1,0 +1,29 @@
+#ph { max-width: 1100px; margin: 0 auto; padding: 12px; }
+.ph-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.ph-head h1 { font-size: 1.3rem; margin: 6px 0; }
+.back { color: #ff6b35; text-decoration: none; }
+.hint { color: #9aa0a6; font-size: .88rem; margin: 6px 0; }
+.tabs { display: flex; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; }
+.tabs .spacer { flex: 1; }
+.tab { width: auto; padding: 8px 14px; }
+.tab.on { background: #ff6b35; border-color: #ff6b35; color: #111; font-weight: 600; }
+#viewer { position: relative; width: 100%; height: 62vh; background: #000; border-radius: 10px; overflow: hidden; touch-action: none; }
+#cv { width: 100%; height: 100%; display: block; }
+#loupe { position: absolute; top: 8px; right: 8px; width: 140px; height: 140px; border: 2px solid #ffd400; border-radius: 8px; background: #000; pointer-events: none; }
+#empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #777; pointer-events: none; }
+.row { display: flex; gap: 6px; margin-top: 8px; align-items: center; flex-wrap: wrap; }
+.row button { width: auto; flex: 1; min-width: 80px; }
+.nudge button { flex: 0 0 44px; min-width: 44px; padding: 8px 0; }
+.nudge #pt-label { font-weight: 700; min-width: 48px; }
+.nudge .opt { margin: 0 auto 0 0; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.chip { width: auto; padding: 6px 10px; font-size: .85rem; border-radius: 16px; }
+.chip.both { border-color: #2ecc71; }
+.chip.one { border-color: #f39c12; }
+.chip.sel { background: #ffd400; color: #111; }
+.chip.bad { border-color: #e74c3c; color: #ff8a80; }
+.scale select, .scale input { font: inherit; padding: 8px; border-radius: 8px; border: 1px solid #3a414b; background: #262b33; color: #e8eaed; }
+.scale input { width: 140px; }
+#report { margin: 10px 0; font-size: .92rem; line-height: 1.45; }
+#report .warn { color: #ffb74d; } #report .ok { color: #6dff9e; } #report .ko { color: #ff8a80; }
+#empty[hidden], #loupe[hidden] { display: none; }

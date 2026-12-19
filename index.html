@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <title>Scan escalade</title>
-  <link rel="stylesheet" href="style.css?v=7">
+  <link rel="stylesheet" href="style.css?v=8">
   <script type="importmap">
   {
     "imports": {
@@ -20,7 +20,7 @@
   <main id="home">
     <header>
       <h1>Scan escalade</h1>
-      <p class="sub">Relevé des pans d'un mur en réalité augmentée, export pour Oblyk et Fusion 360. <small>(version 7)</small></p>
+      <p class="sub">Relevé des pans d'un mur en réalité augmentée, export pour Oblyk et Fusion 360. <small>(version 8)</small></p>
     </header>
 
     <section class="card">
@@ -28,6 +28,11 @@
       <label class="opt"><input type="checkbox" id="opt-snap" checked> Aimanter sur les coins (12 cm) et arêtes (10 cm) existants</label>
       <label class="opt"><input type="checkbox" id="opt-depth" checked> Utiliser la carte de profondeur (recommandé pour les dévers)</label>
       <p id="ar-msg" class="msg"></p>
+    </section>
+
+    <section class="card">
+      <a class="btn primary-link" href="photos.html?v=8">📷 Relevé par photos (plus précis)</a>
+      <p class="msg" style="color:#9aa0a6">Pointer les coins des pans sur deux photos du mur : l'appli calcule le modèle 3D.</p>
     </section>
 
     <section class="card">
@@ -72,6 +77,6 @@
     </div>
   </div>
 
-  <script type="module" src="app.js?v=7"></script>
+  <script type="module" src="app.js?v=8"></script>
 </body>
 </html>
